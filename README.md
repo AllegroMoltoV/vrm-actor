@@ -14,6 +14,14 @@ VRM Actor は、Web カメラとマイクを使って VRM アバターを動か�
 - OBS 標準のブラウザソース、映像キャプチャデバイス、音声入力キャプチャ
 - テクスチャを内蔵した VRM 0.x モデル。モデルは各自で用意してください。
 
+## インストール
+
+1. OBS Studio を終了し、[GitHub Releases](https://github.com/AllegroMoltoV/vrm-actor/releases/latest) から Windows x64 用の ZIP をダウンロードします。
+2. ZIP を展開し、中の `vrm-actor` フォルダーを `C:\ProgramData\obs-studio\plugins` に配置します。ポータブル版では OBS 本体の `plugins` フォルダーに配置します。
+3. `plugins\vrm-actor\vrm-actor.dll` と `plugins\vrm-actor\data` が並んでいることを確認し、OBS を起動します。
+
+削除するときは OBS を終了し、配置した `vrm-actor` フォルダーだけを削除します。
+
 ## 使い方
 
 1. OBS の「ソース」で「＋」を押し、「VRM Actor」を選択します。
@@ -43,5 +51,5 @@ VRM Actor のコードは [GPL-2.0-or-later](LICENSE) で公開しています�
 | Three.js | [three.js](https://github.com/mrdoob/three.js) | MIT |
 | three-vrm | [pixiv](https://github.com/pixiv/three-vrm) | MIT |
 | MediaPipe Tasks Vision | [Google](https://github.com/google-ai-edge/mediapipe) | Apache-2.0。ビルド時に LICENSE と NOTICE を収録 |
-| Face Landmarker | [Google のモデル配布元](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | ビルド時に float16 版 v1 を取得し、SHA-256 を検証。モデル本体はリポジトリに含めていません。 |
+| Face Landmarker | [Google のモデル配布元](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | [Apache-2.0](https://github.com/google-ai-edge/mediapipe/issues/6355#issuecomment-5997480830)。ビルド時に float16 版 v1 を取得し、SHA-256 を検証して同梱 |
 | ロゴと動作例 | VRM Actor プロジェクト | 掲載用画像。プラグインには同梱しません。 |
