@@ -2,6 +2,7 @@ name: Windows CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -43,21 +44,22 @@ jobs:
       - name: Verify expression switching, blink suppression and pose calibration
         run: node tests/joy-pose.mjs stage/fixture.vrm
       - name: Package the tested OBS plugin
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         run: |
           $version = (Get-Content buildspec.json -Raw | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Release tag must match buildspec.json' }
           Compress-Archive -Path stage/plugins/vrm-actor -DestinationPath "vrm-actor-$version-windows-x64.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: windows-release
           path: vrm-actor-*-windows-x64.zip
           if-no-files-found: error
   provenance:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -67,5 +69,15 @@ jobs:
         with:
           name: windows-release
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: attest
         with:
           subject-path: 'vrm-actor-*-windows-x64.zip'
+      - name: Verify release tag, commit and signing workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          gh attestation verify "vrm-actor-${GITHUB_REF_NAME#v}-windows-x64.zip" \
+            --repo "$GITHUB_REPOSITORY" --bundle "$BUNDLE" \
+            --source-ref "refs/tags/$GITHUB_REF_NAME" --source-digest "$GITHUB_SHA" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows.yml"
