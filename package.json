@@ -1,0 +1,15 @@
+{
+  "name": "vrm-actor",
+  "license": "GPL-2.0-or-later",
+  "private": true,
+  "scripts": {"build":"node web/build.mjs"},
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@pixiv/three-vrm": "3.6.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-label="VRM Actor – Fox">
+  <defs>
+    <linearGradient id="bg" x2=".65" y2="1">
+      <stop stop-color="#56338f"/><stop offset="1" stop-color="#251741"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <path fill="#ff9355" d="M18 82Q12 55 23 16Q25 11 30 14L53 33H75L98 14Q103 11 105 16Q116 55 110 82L96 99H32Z"/>
+  <path fill="#84384c" d="M26 45L29 25L43 39ZM102 45L99 25L85 39Z"/>
+  <path fill="#ffca60" d="M14 80Q20 29 64 29T114 80L102 74L106 99L79 107H49L22 99L26 74Z"/>
+  <path fill="#fff8e4" d="M29 70Q42 67 52 49L57 64L74 46Q81 62 99 69V79Q99 103 64 112Q29 103 29 79Z"/>
+  <g fill="#30204a">
+    <rect x="42" y="72" width="9" height="15" rx="4.5"/>
+    <path d="M76 83Q83 68 92 80" fill="none" stroke="#30204a" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M55 90Q64 93 73 90Q73 102 64 102T55 90"/>
+  </g>
+  <path d="M58 98Q64 93 70 98Q64 104 58 98" fill="#fc6876"/>
+  <path fill="#fff9db" d="M99 40Q100 51 111 53Q101 54 99 65Q97 55 87 53Q97 51 99 40"/>
+</svg>

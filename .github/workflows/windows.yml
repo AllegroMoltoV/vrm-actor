@@ -1,0 +1,44 @@
+name: Windows CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: cmake --preset windows-ci-x64
+      - run: cmake --build build_x64 --config RelWithDebInfo
+      - run: cmake --build build_x64 --config RelWithDebInfo --target source-integration
+      - run: cmake --install build_x64 --config RelWithDebInfo --component portable --prefix stage
+      - name: Verify plugin with libobs 33.0.3
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'obs.zip'
+          $runtime = Join-Path $env:RUNNER_TEMP 'obs'
+          Invoke-WebRequest 'https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '18a68c325adbda6f6082d5281021a8d1e35a6432842800618e8690b71925c107') { throw 'OBS checksum mismatch' }
+          Expand-Archive $zip $runtime
+          $env:PATH="$runtime/bin/64bit;$env:PATH"
+          $plugin="$PWD/stage/plugins/vrm-actor"
+          ./build_x64/RelWithDebInfo/source-integration.exe "$plugin/vrm-actor.dll" "$plugin/data"
+      - run: node tests/blink.mjs
+      - run: node tests/fixture.mjs stage/fixture.vrm
+      - name: Render VRM and initialize Face Landmarker
+        run: node tests/render.mjs stage/fixture.vrm
+      - name: Verify expression switching, blink suppression and pose calibration
+        run: node tests/joy-pose.mjs stage/fixture.vrm

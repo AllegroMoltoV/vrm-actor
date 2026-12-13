@@ -1,0 +1,6 @@
+/.deps/
+/build_x64/
+/node_modules/
+/data/web/
+/cmake/.CMakeBuildNumber
+/stage/
