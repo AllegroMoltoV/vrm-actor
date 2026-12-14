@@ -20,6 +20,12 @@ struct Model {
     }
 };
 
+inline bool isNetworkPath(fs::path path)
+{
+    // OBS saves UNC paths with forward slashes even on Windows.
+    return path.make_preferred().native().rfind(L"\\\\",0)==0;
+}
+
 // OBS Browser accepts local files. Stage network models off the graphics thread.
 inline std::shared_ptr<Model> openModel(const std::string &name)
 {
@@ -27,7 +33,7 @@ inline std::shared_ptr<Model> openModel(const std::string &name)
     const auto original=fs::u8path(name);
     auto ext=original.extension().wstring();
     if (_wcsicmp(ext.c_str(),L".vrm") || !original.is_absolute()) return model;
-    if (original.native().rfind(L"\\\\",0)==0) {
+    if (isNetworkPath(original)) {
         char *uuid=os_generate_uuid();
         std::string unique=uuid;
         bfree(uuid);

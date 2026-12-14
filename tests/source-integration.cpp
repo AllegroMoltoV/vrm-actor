@@ -1,4 +1,5 @@
 #include <obs.h>
+#include "../src/model.hpp"
 #include <cstring>
 #include <cstdio>
 
@@ -25,7 +26,16 @@ static bool verify()
 
 int main(int argc,char **argv)
 {
-    if (argc!=3 || !obs_startup("en-US",nullptr,nullptr)) return 2;
+    if ((argc!=3 && argc!=4) || !obs_startup("en-US",nullptr,nullptr)) return 2;
+    if (!actor::isNetworkPath("//server/share/avatar.vrm") ||
+        !actor::isNetworkPath(R"(\\server\share\avatar.vrm)") ||
+        actor::isNetworkPath("C:/models/avatar.vrm")) return 3;
+    if (argc==4) {
+        auto staged=actor::openModel(argv[3]);
+        if (!staged->temporary || actor::isNetworkPath(staged->file) ||
+            actor::fs::file_size(staged->file)!=actor::fs::file_size(argv[3])) return 4;
+        std::puts("Shared model staged locally");
+    }
     obs_module_t *module=nullptr;
     const bool ok=obs_open_module(&module,argv[1],argv[2])==MODULE_SUCCESS &&
         obs_init_module(module) && verify();
