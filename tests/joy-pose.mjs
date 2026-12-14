@@ -3,12 +3,18 @@ import {chromium} from 'playwright-core';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const source=await readFile('web/main.js','utf8');
-const js=await build({stdin:{contents:source+'\nwindow.pose=()=>[face.yaw,vrm.expressionManager.getValue("blinkLeft")]',resolveDir:process.cwd()+'/web'},bundle:true,write:false,plugins:[{name:'mock',setup(b){
+const js=await build({stdin:{contents:source+`
+window.blinkWeight=()=>vrm.expressionManager.getValue("blinkLeft");
+window.headRotation=()=>vrm.humanoid.getRawBoneNode("head").getWorldQuaternion(new T.Quaternion());
+window.headDirection=()=>new T.Vector3(0,0,1).applyQuaternion(window.headRotation().multiply(window.restInverse)).toArray();
+`,resolveDir:process.cwd()+'/web'},bundle:true,write:false,plugins:[{name:'mock',setup(b){
  b.onResolve({filter:/^@mediapipe\/tasks-vision$/},()=>({path:'vision',namespace:'test'}));
- b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:`export const FaceLandmarker={createFromOptions:async()=>({detectForVideo(){
+ b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:`export const FaceLandmarker={createFromOptions:async()=>({detectForVideo(input){
+ if(window.inspectFrame)window.pixel=[...input.getContext('2d').getImageData(input.width-1,input.height-1,1,1).data];
  const categories=Object.entries({mouthSmileLeft:window.score,mouthSmileRight:window.score,browInnerUp:0,eyeWideLeft:0,eyeWideRight:0,browDownLeft:0,browDownRight:0,mouthFrownLeft:0,mouthFrownRight:0,eyeBlinkLeft:1,eyeBlinkRight:1}).map(([categoryName,score])=>({categoryName,score}));
  const c=Math.cos(window.angle),s=Math.sin(window.angle);
- return {faceLandmarks:window.lost?[]:[[{}]],faceBlendshapes:[{categories}],facialTransformationMatrixes:[{data:[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]}]};
+ const x=Math.cos(window.pitch||0),y=Math.sin(window.pitch||0);
+ return {faceLandmarks:window.lost?[]:[[{}]],faceBlendshapes:[{categories}],facialTransformationMatrixes:[{data:[c,0,-s,0,s*y,x,c*y,0,s*x,-y,c*x,0,0,0,0,1]}]};
  }})}`}));
 }}]});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
@@ -25,23 +31,51 @@ return route.fulfill({path:'web/index.html'});
 await page.goto('http://absolute/web/index.html');
 await page.evaluate(()=>{window.angle=.4;window.score=0;setInterval(()=>window.dispatchEvent(new CustomEvent('vrmActor',{detail:{model:'model.vrm',resting:'Neutral',level:0,width:1,height:1,frame:'AAAAAA=='}})),100)});
 await page.waitForFunction(()=>document.querySelector('canvas').dataset.model==='ready');
+await page.waitForFunction(()=>document.querySelector('canvas').dataset.tracker==='ready');
+const frames=await page.evaluate(()=>{
+ window.inspectFrame=true;
+ const send=(width,bytes)=>{
+  window.pixel=null;
+  window.dispatchEvent(new CustomEvent('vrmActor',{detail:{model:'model.vrm',resting:'Neutral',level:0,width,height:1,frame:btoa(String.fromCharCode(...bytes))}}));
+  return window.pixel;
+ };
+ const results=[send(2,[0,0,0,255,255,128,0,255]),send(2,[0,0,0,255,1,2,3,255]),send(2,[1,2,3,255]),send(1,[4,5,6,255])];
+ window.inspectFrame=false;
+ return results;
+});
+assert.deepEqual(frames,[[255,128,0,255],[1,2,3,255],null,[4,5,6,255]]);
 for(const [score,expected] of [[0,'neutral'],[.5,'relaxed'],[.8,'happy'],[0,'neutral']]){
 await page.evaluate(v=>window.score=v,score);
 await page.waitForTimeout(800);
 const value=await page.evaluate(()=>document.querySelector('canvas').dataset.expression);
 console.log(score,value);assert.equal(value,expected);
-const [,blink]=await page.evaluate(()=>window.pose());
+const blink=await page.evaluate(()=>window.blinkWeight());
 assert(score?blink<.01:blink>.99);
 }
-const check=async expected=>{
- await page.waitForTimeout(350);
- const [yaw]=await page.evaluate(()=>window.pose());
- console.log('yaw',yaw);assert(Math.abs(yaw-expected)<.001);
-};
 const center=()=>page.evaluate(()=>window.dispatchEvent(new CustomEvent('vrmActor',{detail:{model:'model.vrm',resting:'Neutral',level:0,center:true}})));
-await check(-.4);await center();await check(0);
-await page.evaluate(()=>window.angle=.6);await check(-.2);
+// Positive camera yaw points to the left shoulder of a person facing the camera.
+const check=async (cameraYaw,pitch=0)=>{
+ await page.waitForTimeout(650);
+ const [x,y]=await page.evaluate(()=>window.headDirection());
+ console.log({cameraYaw,pitch,x,y});
+ assert(Math.abs(x+Math.sin(cameraYaw)*Math.cos(pitch))<.05);
+ assert(Math.abs(y+Math.sin(pitch))<.05);
+ return x;
+};
+await center();
+await page.waitForTimeout(650);
+await page.evaluate(()=>{window.restInverse=window.headRotation().invert()});
+await page.evaluate(()=>window.angle=.6);
+assert(await check(.2)<0,'Left shoulder must turn the avatar toward screen left');
 await page.evaluate(()=>window.lost=true);await page.waitForTimeout(550);await center();
-await page.evaluate(()=>window.lost=false);await check(-.2);
+await page.evaluate(()=>window.lost=false);await check(.2);
+await page.evaluate(()=>window.angle=.2);
+assert(await check(-.2)>0,'Right shoulder must turn the avatar toward screen right');
+await center();await check(0);
+for(const pitch of [-.35,.35]){
+ await page.evaluate(v=>{window.pitch=v},pitch);
+ await check(0,pitch);
+}
+await page.evaluate(()=>window.angle=.5);await check(.3,.35);
 await center();await check(0);
 }finally{await browser.close()}

@@ -82,14 +82,23 @@ const measured=new T.Quaternion();
 const orientation=new T.Euler(0,0,0,'YXZ');
 function updateOrientation(){
   orientation.setFromQuaternion(measured.clone().premultiply(referenceInverse));
-  face.pitch=orientation.x;
+  face.pitch=-orientation.x;
+  // Mirror the unflipped camera view so a turn toward the right shoulder points screen right.
   face.yaw=-orientation.y;
   face.roll=-orientation.z;
 }
+let frameImage;
 function track(p,now){
-  const raw=Uint8ClampedArray.from(atob(p.frame),c=>c.charCodeAt(0));
-  if(input.width!==p.width||input.height!==p.height){input.width=p.width;input.height=p.height}
-  ctx.putImageData(new ImageData(raw,p.width,p.height),0,0);
+  const bytes=atob(p.frame);
+  if(bytes.length!==p.width*p.height*4)return;
+  if(!frameImage||frameImage.width!==p.width||frameImage.height!==p.height){
+    input.width=p.width;
+    input.height=p.height;
+    frameImage=ctx.createImageData(p.width,p.height);
+  }
+  const pixels=frameImage.data;
+  for(let i=0;i<bytes.length;i++)pixels[i]=bytes.charCodeAt(i);
+  ctx.putImageData(frameImage,0,0);
   const result=tracker.detectForVideo(input,now);
   const marks=result.faceLandmarks[0];
   canvas.dataset.tracking=marks?'active':'idle';
