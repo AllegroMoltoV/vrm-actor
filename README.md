@@ -1,5 +1,7 @@
 # VRM Actor
 
+[![a11v lab](https://a11v.dev/badge.svg)](https://a11v.dev/vrm-actor)
+
 VRM Actor は、Web カメラとマイクを使って VRM アバターを動かす Windows 版 OBS Studio の入力ソースです。顔の向き、まばたき、表情をカメラから読み取り、マイクの音量に合わせて口を動かします。
 
 カメラ映像とマイク音声を PC 内で処理し、透過背景のアバターだけを出力します。VRM Actor はカメラ映像、マイク音声、顔の推定結果、設定を外部サービスに送信しません。API キーも不要です。描画ページのコンテンツセキュリティポリシーで、MediaPipe による Google への利用統計の送信を遮断します。
@@ -7,6 +9,8 @@ VRM Actor は、Web カメラとマイクを使って VRM アバターを動か�
 共有フォルダーのモデルを選ぶと、Windows が指定先のファイルサーバーへ接続し、ファイルのパスを指定してモデルを読み取ります。ローカルに保存したモデルを使うと、この接続は発生しません。
 
 ![VRM Actor の動作例](.soko-kun/image.gif)
+
+[配信プラグイン倉庫くん](https://soko-kun.a11v.dev/plugins/allegromoltov/vrm-actor) にも掲載しています。
 
 ## 動作環境
 
@@ -53,3 +57,11 @@ VRM Actor のコードは [GPL-2.0-or-later](LICENSE) で公開しています�
 | MediaPipe Tasks Vision | [Google](https://github.com/google-ai-edge/mediapipe) | Apache-2.0。ビルド時に LICENSE と NOTICE を収録 |
 | Face Landmarker | [Google のモデル配布元](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | [Apache-2.0](https://github.com/google-ai-edge/mediapipe/issues/6355#issuecomment-5997480830)。ビルド時に float16 版 v1 を取得し、SHA-256 を検証して同梱 |
 | ロゴと動作例 | VRM Actor プロジェクト | 掲載用画像。プラグインには同梱しません。 |
+
+---
+
+<img src="https://raw.githubusercontent.com/AllegroMoltoV/a11v-dev/main/site/assets/logo-on-light.svg#gh-light-mode-only" alt="a11v lab" width="120"><img src="https://raw.githubusercontent.com/AllegroMoltoV/a11v-dev/main/site/assets/logo-on-dark.svg#gh-dark-mode-only" alt="a11v lab" width="120">
+
+by [a11v lab](https://a11v.dev/vrm-actor).
+
+a11v lab のロゴは、このリポジトリのライセンスの対象外です。
