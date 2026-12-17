@@ -7,14 +7,14 @@ const js=await build({stdin:{contents:source+`
 window.blinkWeight=()=>vrm.expressionManager.getValue("blinkLeft");
 window.headRotation=()=>vrm.humanoid.getRawBoneNode("head").getWorldQuaternion(new T.Quaternion());
 window.headDirection=()=>new T.Vector3(0,0,1).applyQuaternion(window.headRotation().multiply(window.restInverse)).toArray();
+window.headUpX=()=>new T.Vector3(0,1,0).applyQuaternion(window.headRotation().multiply(window.restInverse)).x;
+window.cameraPose=()=>new T.Matrix4().makeRotationFromEuler(new T.Euler(window.pitch||0,window.angle,window.roll||0,'YXZ')).toArray();
 `,resolveDir:process.cwd()+'/web'},bundle:true,write:false,plugins:[{name:'mock',setup(b){
  b.onResolve({filter:/^@mediapipe\/tasks-vision$/},()=>({path:'vision',namespace:'test'}));
  b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:`export const FaceLandmarker={createFromOptions:async()=>({detectForVideo(input){
  if(window.inspectFrame)window.pixel=[...input.getContext('2d').getImageData(input.width-1,input.height-1,1,1).data];
  const categories=Object.entries({mouthSmileLeft:window.score,mouthSmileRight:window.score,browInnerUp:0,eyeWideLeft:0,eyeWideRight:0,browDownLeft:0,browDownRight:0,mouthFrownLeft:0,mouthFrownRight:0,eyeBlinkLeft:1,eyeBlinkRight:1}).map(([categoryName,score])=>({categoryName,score}));
- const c=Math.cos(window.angle),s=Math.sin(window.angle);
- const x=Math.cos(window.pitch||0),y=Math.sin(window.pitch||0);
- return {faceLandmarks:window.lost?[]:[[{}]],faceBlendshapes:[{categories}],facialTransformationMatrixes:[{data:[c,0,-s,0,s*y,x,c*y,0,s*x,-y,c*x,0,0,0,0,1]}]};
+ return {faceLandmarks:window.lost?[]:[[{}]],faceBlendshapes:[{categories}],facialTransformationMatrixes:[{data:window.cameraPose()}]};
  }})}`}));
 }}]});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
@@ -78,4 +78,14 @@ for(const pitch of [-.35,.35]){
 }
 await page.evaluate(()=>window.angle=.5);await check(.3,.35);
 await center();await check(0);
+// Right-ear-down appears on the left of the unmirrored camera frame.
+for(const roll of [.3,-.3]){
+ await page.evaluate(v=>{window.roll=v},roll);
+ await check(0);
+ const upX=await page.evaluate(()=>window.headUpX());
+ console.log({roll,upX});
+ assert(Math.abs(upX-Math.sin(roll))<.05,'Top of head must lean toward the same shoulder in the mirror');
+}
+await center();await check(0);
+assert(Math.abs(await page.evaluate(()=>window.headUpX()))<.05);
 }finally{await browser.close()}
