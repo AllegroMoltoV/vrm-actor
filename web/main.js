@@ -85,7 +85,7 @@ function updateOrientation(){
   face.pitch=-orientation.x;
   // Mirror the unflipped camera view so a turn toward the right shoulder points screen right.
   face.yaw=-orientation.y;
-  face.roll=-orientation.z;
+  face.roll=orientation.z;
 }
 let frameImage;
 function track(p,now){
