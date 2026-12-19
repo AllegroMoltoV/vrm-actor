@@ -33,7 +33,9 @@ function separateFunEyes(model){
       exp.addBind(new VRMExpressionMorphTargetBind({primitives,index:part,weight}));
   }
 }
+let loadId=0;
 async function load(file){
+  const request=++loadId;
   path=file;
   if(vrm){
     scene.remove(vrm.scene);
@@ -51,10 +53,32 @@ async function load(file){
   const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,header.getUint32(12,true))));
   if(!doc.extensions?.VRM || [...doc.buffers,...(doc.images||[])].some(x=>x.uri&&!x.uri.startsWith('data:')))
     throw Error('Expected embedded VRM 0.x');
-  const model=(await loader.parseAsync(bytes,'')).userData.vrm;
-  if(path!==file){VRMUtils.deepDispose(model.scene);return}
-  VRMUtils.rotateVRM0(model);
-  separateFunEyes(model);
+  const parse=async()=>{
+    const model=(await loader.parseAsync(bytes,'')).userData.vrm;
+    if(request!==loadId){VRMUtils.deepDispose(model.scene);return}
+    VRMUtils.rotateVRM0(model);
+    separateFunEyes(model);
+    return model;
+  };
+  let model=await parse();
+  if(!model)return;
+  try{
+    VRMUtils.combineSkeletons(model.scene);
+    // combineMorphs rewrites the original geometry before cloning it.
+    const seen=new Set();
+    let canCombine=true;
+    model.scene.traverse(o=>{
+      if(!o.isMesh||!o.morphTargetInfluences?.length)return;
+      if(seen.has(o.geometry)||o.morphTargetInfluences.some(w=>w!==0))canCombine=false;
+      seen.add(o.geometry);
+    });
+    if(canCombine&&seen.size)VRMUtils.combineMorphs(model);
+  }catch(error){
+    console.warn('VRM optimization failed, reloading original model',error);
+    VRMUtils.deepDispose(model.scene);
+    model=await parse();
+    if(!model)return;
+  }
   for(const key of ['head','neck','chest','spine','leftUpperArm','rightUpperArm'])
     bones[key]=model.humanoid.getNormalizedBoneNode(key);
   bones.leftUpperArm.rotation.z=1.23;
@@ -119,7 +143,11 @@ function track(p,now){
 }
 window.addEventListener('vrmActor',e=>{
   const p=e.detail;
-  if(p.model!==path)load(p.model).catch(err=>{canvas.dataset.model='error';console.error(err.message)});
+  if(p.model!==path){
+    const loading=load(p.model);
+    const request=loadId;
+    loading.catch(err=>{if(request===loadId){canvas.dataset.model='error';console.error(err.message)}});
+  }
   resting=p.resting;
   level=p.level;
   lastAudio=performance.now();
