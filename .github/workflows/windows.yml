@@ -43,6 +43,8 @@ jobs:
         run: node tests/render.mjs stage/fixture.vrm
       - name: Verify expression switching, blink suppression and pose calibration
         run: node tests/joy-pose.mjs stage/fixture.vrm
+      - name: Verify model recovery and overlapping reloads
+        run: node tests/model-optimization.mjs stage/fixture.vrm
       - name: Package the tested OBS plugin
         if: github.event_name == 'push' && github.ref_type == 'tag'
         run: |
