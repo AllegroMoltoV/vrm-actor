@@ -22,6 +22,12 @@ const empty=variant(doc=>{doc.extensions.VRM.blendShapeMaster.blendShapeGroups=[
 const source=await readFile('web/main.js','utf8');
 const js=await build({stdin:{contents:source+`
 window.exercise=async()=>{
+  // Match the first registered name even when a model supplies several aliases.
+  for(const names of [['Joy','happy'],['happy','Joy'],['joy','Joy'],['JOY'],[]]){
+    const expressions=names.map(expressionName=>({expressionName}));
+    const refs=resolveExpressions({expressions});
+    if(refs.get('Joy')!==expressions.find(e=>e.expressionName!=='JOY'))throw Error('alias order');
+  }
   const original=VRMUtils.combineMorphs;
   let discarded, attempts=0;
   VRMUtils.combineMorphs=model=>{
@@ -53,11 +59,13 @@ window.exercise=async()=>{
   const stale=load('same.vrm');
   await paused;
   await load('');
+  if(resolved || bones.head)throw Error('references retained after unload');
   await load('same.vrm');
   const current=vrm, childCount=scene.children.length;
   release();
   await stale;
-  const latest=vrm===current && scene.children.length===childCount;
+  const latest=vrm===current && scene.children.length===childCount &&
+    resolved.get('Neutral')===vrm.expressionManager.getExpression('neutral');
   await load('shared.vrm');
   const shared=[];
   vrm.scene.traverse(o=>{if(o.isMesh)shared.push(o)});

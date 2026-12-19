@@ -16,7 +16,7 @@ const loader=new GLTFLoader().register(parser=>new VRMLoaderPlugin(parser));
 let vrm, path='', resting='Neutral', level=0, lastAudio=0, lastFace=0, face={}, tracker;
 let expression='', candidate='', since=0;
 const aliases={Joy:'happy',Fun:'relaxed',Angry:'angry',Sorrow:'sad',Surprised:'surprised',Neutral:'neutral'};
-const bones={};
+let bones={};
 // Keep the mild smile open-eyed. Joy uses the complete authored expression.
 function separateFunEyes(model){
   const exp=model.expressionManager.getExpression(aliases.Fun);
@@ -33,6 +33,18 @@ function separateFunEyes(model){
       exp.addBind(new VRMExpressionMorphTargetBind({primitives,index:part,weight}));
   }
 }
+// Preserve registration order when multiple names match the same expression.
+const expressionKeys=Object.keys(aliases);
+let resolved;
+function resolveExpressions(manager){
+  const list=manager.expressions;
+  const refs=new Map();
+  for(const key of [...expressionKeys,'','Default']){
+    const names=[aliases[key],key,key.toLowerCase()];
+    refs.set(key,list.find(e=>names.includes(e.expressionName)));
+  }
+  return refs;
+}
 let loadId=0;
 async function load(file){
   const request=++loadId;
@@ -41,6 +53,8 @@ async function load(file){
     scene.remove(vrm.scene);
     VRMUtils.deepDispose(vrm.scene);
     vrm=null;
+    resolved=undefined;
+    bones={};
   }
   canvas.dataset.model='empty';
   if(!file)return;
@@ -79,16 +93,19 @@ async function load(file){
     model=await parse();
     if(!model)return;
   }
+  const nextBones={};
   for(const key of ['head','neck','chest','spine','leftUpperArm','rightUpperArm'])
-    bones[key]=model.humanoid.getNormalizedBoneNode(key);
-  bones.leftUpperArm.rotation.z=1.23;
-  bones.rightUpperArm.rotation.z=-1.23;
-  const head=bones.head.getWorldPosition(new T.Vector3());
-  const size=Math.max(.22,(head.y-bones.spine.getWorldPosition(new T.Vector3()).y)*.92);
+    nextBones[key]=model.humanoid.getNormalizedBoneNode(key);
+  nextBones.leftUpperArm.rotation.z=1.23;
+  nextBones.rightUpperArm.rotation.z=-1.23;
+  const head=nextBones.head.getWorldPosition(new T.Vector3());
+  const size=Math.max(.22,(head.y-nextBones.spine.getWorldPosition(new T.Vector3()).y)*.92);
   camera.left=camera.bottom=-size;
   camera.right=camera.top=size;
   camera.position.set(head.x,head.y-size*.06,head.z+3);
   camera.updateProjectionMatrix();
+  resolved=resolveExpressions(model.expressionManager);
+  bones=nextBones;
   scene.add(model.scene);
   vrm=model;
   canvas.dataset.model='ready';
@@ -111,17 +128,29 @@ function updateOrientation(){
   face.yaw=-orientation.y;
   face.roll=orientation.z;
 }
-let frameImage;
+let frameImage,frameBytes;
 function track(p,now){
-  const bytes=atob(p.frame);
-  if(bytes.length!==p.width*p.height*4)return;
+  if(typeof p.frame!=='string'||!Number.isInteger(p.width)||!Number.isInteger(p.height)||
+     p.width<1||p.height<1||p.width>320||p.height>320)return;
+  const len=p.width*p.height*4;
+  if(p.frame.length!==4*Math.ceil(len/3))return;
   if(!frameImage||frameImage.width!==p.width||frameImage.height!==p.height){
-    input.width=p.width;
-    input.height=p.height;
+    input.width=p.width;input.height=p.height;
     frameImage=ctx.createImageData(p.width,p.height);
+    const data=frameImage.data;
+    // Share the ImageData storage. A failed decode must never reach the canvas.
+    frameBytes=new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
   }
-  const pixels=frameImage.data;
-  for(let i=0;i<bytes.length;i++)pixels[i]=bytes.charCodeAt(i);
+  try{
+    if(frameBytes.setFromBase64){
+      const {read,written}=frameBytes.setFromBase64(p.frame,{lastChunkHandling:'strict'});
+      if(read!==p.frame.length||written!==len)return;
+    }else{
+      const bytes=atob(p.frame);
+      if(bytes.length!==len)return;
+      for(let i=0;i<len;i++)frameBytes[i]=bytes.charCodeAt(i);
+    }
+  }catch{return}
   ctx.putImageData(frameImage,0,0);
   const result=tracker.detectForVideo(input,now);
   const marks=result.faceLandmarks[0];
@@ -182,10 +211,9 @@ function render(now){
       r.z=damp(r.z,angle('roll')*scale,speed);
     }
     const m=vrm.expressionManager;
-    const find=k=>m.expressions.find(e=>[aliases[k],k,k.toLowerCase()].includes(e.expressionName));
-    const active=find(expression)||find(resting);
-    for(const k of Object.keys(aliases)){
-      const exp=find(k);
+    const active=resolved.get(expression)||resolved.get(resting);
+    for(const k of expressionKeys){
+      const exp=resolved.get(k);
       if(exp)m.setValue(exp.expressionName,damp(exp.weight,exp===active?1:0));
     }
     const eyes=blinkTargets(face,active?.expressionName,candidate,!!m.getExpression('blinkLeft'));
