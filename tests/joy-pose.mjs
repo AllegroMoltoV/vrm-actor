@@ -40,10 +40,23 @@ const frames=await page.evaluate(()=>{
   return window.pixel;
  };
  const results=[send(2,[0,0,0,255,255,128,0,255]),send(2,[0,0,0,255,1,2,3,255]),send(2,[1,2,3,255]),send(1,[4,5,6,255])];
+ // The decoder can partially write pixels before rejecting a corrupt suffix.
+ const sendFrame=frame=>{
+  window.pixel=null;
+  window.dispatchEvent(new CustomEvent('vrmActor',{detail:{model:'model.vrm',resting:'Neutral',level:0,width:2,height:1,frame}}));
+  return window.pixel;
+ };
+ const decoder=Uint8Array.prototype.setFromBase64;
+ try{
+  for(const method of [decoder,undefined]){
+   Uint8Array.prototype.setFromBase64=method;
+   results.push(sendFrame('AAAA/wAA!!!!'),send(2,[0,0,0,255,7,8,9,255]));
+  }
+ }finally{Uint8Array.prototype.setFromBase64=decoder}
  window.inspectFrame=false;
  return results;
 });
-assert.deepEqual(frames,[[255,128,0,255],[1,2,3,255],null,[4,5,6,255]]);
+assert.deepEqual(frames,[[255,128,0,255],[1,2,3,255],null,[4,5,6,255],null,[7,8,9,255],null,[7,8,9,255]]);
 for(const [score,expected] of [[0,'neutral'],[.5,'relaxed'],[.8,'happy'],[0,'neutral']]){
 await page.evaluate(v=>window.score=v,score);
 await page.waitForTimeout(800);
