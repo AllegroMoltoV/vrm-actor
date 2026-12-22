@@ -64,4 +64,4 @@ VRM Actor のコードは [GPL-2.0-or-later](LICENSE) で公開しています�
 
 by [a11v lab](https://a11v.dev/vrm-actor).
 
-a11v lab のロゴは、このリポジトリのライセンスの対象外です。
+a11v lab のロゴは、このリポジトリのライセンスの対象外です。 / The a11v lab logo is not covered by this repository's license.
