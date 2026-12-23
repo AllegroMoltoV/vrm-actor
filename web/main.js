@@ -1,3 +1,4 @@
+import {applyPose} from './poses.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {VRMLoaderPlugin, VRMUtils, VRMExpressionMorphTargetBind} from '@pixiv/three-vrm';
@@ -16,7 +17,7 @@ const loader=new GLTFLoader().register(parser=>new VRMLoaderPlugin(parser));
 let vrm, path='', resting='Neutral', level=0, lastAudio=0, lastFace=0, face={}, tracker;
 let expression='', candidate='', since=0;
 const aliases={Joy:'happy',Fun:'relaxed',Angry:'angry',Sorrow:'sad',Surprised:'surprised',Neutral:'neutral'};
-let bones={};
+let bones={}, pose='Default';
 // Keep the mild smile open-eyed. Joy uses the complete authored expression.
 function separateFunEyes(model){
   const exp=model.expressionManager.getExpression(aliases.Fun);
@@ -94,10 +95,20 @@ async function load(file){
     if(!model)return;
   }
   const nextBones={};
-  for(const key of ['head','neck','chest','spine','leftUpperArm','rightUpperArm'])
+  for(const key of ['head','neck','chest','spine','leftUpperArm','rightUpperArm',
+                    'leftShoulder','rightShoulder','leftLowerArm','rightLowerArm','leftHand','rightHand'])
     nextBones[key]=model.humanoid.getNormalizedBoneNode(key);
-  nextBones.leftUpperArm.rotation.z=1.23;
-  nextBones.rightUpperArm.rotation.z=-1.23;
+  nextBones.trackedNeck=new T.Euler();
+  nextBones.inverseLean=new T.Quaternion();
+  for(const side of ['left','right']){
+    nextBones[side+'ThumbMetacarpal']=model.humanoid.getNormalizedBoneNode(side+'ThumbMetacarpal');
+    for(const finger of ['Index','Middle','Ring','Little']){
+      for(const joint of ['Proximal','Intermediate','Distal']){
+        const key=side+finger+joint;
+        nextBones[key]=model.humanoid.getNormalizedBoneNode(key);
+      }
+    }
+  }
   const head=nextBones.head.getWorldPosition(new T.Vector3());
   const size=Math.max(.22,(head.y-nextBones.spine.getWorldPosition(new T.Vector3()).y)*.92);
   camera.left=camera.bottom=-size;
@@ -106,6 +117,7 @@ async function load(file){
   camera.updateProjectionMatrix();
   resolved=resolveExpressions(model.expressionManager);
   bones=nextBones;
+  applyPose(bones,pose);
   scene.add(model.scene);
   vrm=model;
   canvas.dataset.model='ready';
@@ -177,6 +189,10 @@ window.addEventListener('vrmActor',e=>{
     const request=loadId;
     loading.catch(err=>{if(request===loadId){canvas.dataset.model='error';console.error(err.message)}});
   }
+  if(p.pose!==pose){
+    pose=p.pose;
+    if(vrm)applyPose(bones,pose);
+  }
   resting=p.resting;
   level=p.level;
   lastAudio=performance.now();
@@ -203,12 +219,15 @@ function render(now){
     // Keep the avatar anchored. Only the upper chest follows a small fraction of the turn.
     for(const [bone,scale] of [[bones.head,.78],[bones.neck,.18],[bones.chest,.04]]){
       if(!bone)continue;
-      const r=bone.rotation;
+      // Keep tracking history independent of the standing pose.
+      const base=bone===(bones.neck||bones.head);
+      const r=base?bones.trackedNeck:bone.rotation;
       const chest=bone===bones.chest;
       const speed=chest?5:12;
       r.x=damp(r.x,angle('pitch')*scale+(chest?.006*breath:0),speed);
       r.y=damp(r.y,angle('yaw')*scale,speed);
       r.z=damp(r.z,angle('roll')*scale,speed);
+      if(base)bone.quaternion.setFromEuler(r).premultiply(bones.inverseLean);
     }
     const m=vrm.expressionManager;
     const active=resolved.get(expression)||resolved.get(resting);

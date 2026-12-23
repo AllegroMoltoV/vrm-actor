@@ -3,6 +3,8 @@
 #include <string>
 #include "camera.hpp"
 #include "model.hpp"
+#include <algorithm>
+#include <iterator>
 #include <atomic>
 #include <cmath>
 #include <filesystem>
@@ -40,6 +42,8 @@ std::string defaultInput()
     return id;
 }
 
+constexpr const char *poses[] = {"Default", "Elegant", "Confident", "Bold", "Cute", "Focused", "Playful"};
+
 struct Actor {
     obs_source_t *owner = nullptr;
     obs_source_t *browser = nullptr;
@@ -55,7 +59,7 @@ struct Actor {
     std::string requested, loading;
     std::future<std::shared_ptr<actor::Model>> pending;
     std::shared_ptr<actor::Model> model;
-    std::string resting;
+    std::string resting, pose;
 
     static void sample(void *ptr, obs_source_t *, const audio_data *block, bool muted)
     {
@@ -142,6 +146,7 @@ struct Actor {
         obs_data_set_bool(event,"center",centerRequested.exchange(false));
         obs_data_set_string(event,"model",model ? model->path.c_str() : "");
         obs_data_set_string(event,"resting",resting.c_str());
+        obs_data_set_string(event,"pose",pose.c_str());
         obs_data_set_double(event,"level",os_gettime_ns()-updated.load()<150000000 ? level.load() : 0);
         calldata_t args{};
         calldata_set_string(&args,"eventName","vrmActor");
@@ -162,6 +167,9 @@ void update(void *data, obs_data_t *settings)
     auto &actor = *static_cast<Actor *>(data);
     actor.requested = obs_data_get_string(settings, "model");
     actor.resting = obs_data_get_string(settings, "resting_expression");
+    actor.pose = obs_data_get_string(settings, "pose");
+    if (std::find(std::begin(poses), std::end(poses), actor.pose) == std::end(poses))
+        actor.pose = "Default";
     actor.cameraId=obs_data_get_string(settings,"camera");
     actor.microphoneId=obs_data_get_string(settings,"microphone");
     actor.nextCheck=0;
@@ -194,6 +202,10 @@ obs_properties_t *properties(void *)
                                          OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
     for (auto name : actor::expressions)
         obs_property_list_add_string(list, name.data(), name.data());
+    auto *poseList = obs_properties_add_list(props, "pose", obs_module_text("Pose"),
+                                             OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+    for (auto name : poses)
+        obs_property_list_add_string(poseList, name, name);
     return props;
 }
 }
@@ -214,6 +226,7 @@ bool obs_module_load(void)
     info.get_name = [](void *) { return "VRM Actor"; };
     info.get_defaults = [](obs_data_t *settings) {
         obs_data_set_default_string(settings, "resting_expression", actor::initial.data());
+        obs_data_set_default_string(settings,"pose","Default");
         obs_data_set_default_string(settings,"microphone","default");
     };
     info.create = [](obs_data_t *settings, obs_source_t *owner) -> void * {

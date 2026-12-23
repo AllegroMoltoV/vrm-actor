@@ -33,6 +33,19 @@ VRM Actor は、Web カメラとマイクを使って VRM アバターを動か�
 3. 普段の姿勢で画面を見ながら「今の向きを正面にする」を押します。顔を検出できないときは直前の基準を維持します。正面の設定は再起動で解除されます。
 4. マイクを選択します。「既定」では Windows の通常の既定入力を使います。口を動かさない場合は「オフ」を選択します。
 5. 「通常時の表情」を選びます。初期値の Neutral ではモデルの通常表情を使い、Default では表情の変形を加えません。
+6. 「立ち姿」を選びます。ソースごとに設定でき、切り替えた後も顔の正面を合わせ直す必要はありません。
+
+| 立ち姿 | ポーズ |
+| --- | --- |
+| Default | 肘を軽く曲げて腕を下ろす |
+| Elegant | 体の前で両手をそろえる |
+| Confident | 片手を腰に添える |
+| Bold | 両手を腰に添える |
+| Cute | 手を後ろに回して少し前傾する |
+| Focused | 机に両手を置く |
+| Playful | ゲームコントローラーを両手で握る |
+
+v0.1.6 以前のシーンを開くと、立ち姿に Default を適用します。以前より肘を曲げ、腕を体に近づけた姿勢です。机やコントローラーは表示しません。モデルの体格や衣装によって手の位置や重なり方が変わります。
 
 VRM Actor の入力は追跡専用です。配信に声を載せるには OBS 側で音声を設定してください。ほかのソースやアプリがカメラを使用中の場合、映像を取得できないことがあります。
 
@@ -56,6 +69,7 @@ VRM Actor のコードは [GPL-2.0-or-later](LICENSE) で公開しています�
 | three-vrm | [pixiv](https://github.com/pixiv/three-vrm) | MIT |
 | MediaPipe Tasks Vision | [Google](https://github.com/google-ai-edge/mediapipe) | Apache-2.0。ビルド時に LICENSE と NOTICE を収録 |
 | Face Landmarker | [Google のモデル配布元](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | [Apache-2.0](https://github.com/google-ai-edge/mediapipe/issues/6355#issuecomment-5997480830)。ビルド時に float16 版 v1 を取得し、SHA-256 を検証して同梱 |
+| 立ち姿 | VRM Actor プロジェクト | GPL-2.0-or-later。関節の角度を独自に設定し、外部のポーズ素材やモーションデータを使っていません。 |
 | ロゴと動作例 | VRM Actor プロジェクト | 掲載用画像。プラグインには同梱しません。 |
 
 ---
