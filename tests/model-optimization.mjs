@@ -45,6 +45,23 @@ window.exercise=async()=>{
   const mouth=manager.getExpression('aa').binds.some(bind=>
     bind.primitives?.some(mesh=>mesh.morphTargetInfluences[bind.index]>0));
   VRMUtils.combineMorphs=original;
+  // This fixture has no shoulder or finger bones.
+  const select=pose=>window.dispatchEvent(new CustomEvent('vrmActor',{detail:{model:path,pose,resting:'Neutral',level:0}}));
+  const joints=()=>['leftHand','rightHand','leftLowerArm','rightLowerArm'].flatMap(k=>
+    bones[k].getWorldPosition(new T.Vector3()).toArray()).join(',');
+  const initial=joints(), frame=camera.projectionMatrix.clone(), positions=new Set([initial]);
+  for(const name of ['Elegant','Confident','Bold','Cute','Focused','Playful']){
+    select(name);
+    positions.add(joints());
+    if(!frame.equals(camera.projectionMatrix)||vrm.expressionManager!==manager)throw Error('pose reloaded model');
+  }
+  if(positions.size!==7)throw Error('missing pose');
+  const playing=joints();
+  for(const name of ['unknown','Default']){
+    select('Playful');
+    select(name);
+    if(joints()!==initial)throw Error('default pose not restored');
+  }
   const parse=loader.parseAsync.bind(loader);
   let release, entered;
   const paused=new Promise(resolve=>{entered=resolve});
@@ -58,9 +75,11 @@ window.exercise=async()=>{
   };
   const stale=load('same.vrm');
   await paused;
+  select('Playful');
   await load('');
   if(resolved || bones.head)throw Error('references retained after unload');
   await load('same.vrm');
+  if(joints()!==playing||!frame.equals(camera.projectionMatrix))throw Error('pose lost on reload');
   const current=vrm, childCount=scene.children.length;
   release();
   await stale;

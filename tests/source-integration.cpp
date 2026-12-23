@@ -11,13 +11,20 @@ static bool verify()
         return false;
     auto *defaults=obs_get_source_defaults(id);
     if (!defaults) return false;
-    const bool valid=std::strcmp(obs_data_get_string(defaults,"resting_expression"),"Neutral")==0 &&
+    const bool valid=std::strcmp(obs_data_get_string(defaults,"pose"),"Default")==0 &&
+        std::strcmp(obs_data_get_string(defaults,"resting_expression"),"Neutral")==0 &&
         std::strcmp(obs_data_get_string(defaults,"microphone"),"default")==0;
     obs_data_release(defaults);
     auto *props=obs_get_source_properties(id);
     if (!props) return false;
     auto *center=obs_properties_get(props,"center");
-    const bool controls=obs_properties_get(props,"camera") && obs_properties_get(props,"microphone") &&
+    auto *pose=obs_properties_get(props,"pose");
+    const char *expected[]={"Default","Elegant","Confident","Bold","Cute","Focused","Playful"};
+    bool poses=pose && obs_property_get_type(pose)==OBS_PROPERTY_LIST &&
+        obs_property_list_item_count(pose)==sizeof(expected)/sizeof(*expected);
+    for (size_t i=0; poses && i<obs_property_list_item_count(pose); ++i)
+        poses=std::strcmp(obs_property_list_item_string(pose,i),expected[i])==0;
+    const bool controls=poses && obs_properties_get(props,"camera") && obs_properties_get(props,"microphone") &&
         obs_properties_get(props,"model") && obs_properties_get(props,"resting_expression") &&
         center && obs_property_get_type(center)==OBS_PROPERTY_BUTTON;
     obs_properties_destroy(props);
