@@ -2,6 +2,18 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright-core';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {createMotion} from '../web/motion.mjs';
+
+// With 10 Hz input and 30 Hz rendering the head should advance evenly,
+// stop at the target and not carry momentum into a reversal.
+const motion=createMotion();
+motion.set({yaw:.3},0);
+for(const yaw of [.1,.2,.3,.3])assert(Math.abs(motion.step(100/3).yaw-yaw)<1e-6);
+motion.set({yaw:0},100);
+assert(Math.abs(motion.step(50).yaw-.15)<1e-6);
+motion.clear();
+assert.equal(motion.step(50),undefined);
+
 const source=await readFile('web/main.js','utf8');
 const js=await build({stdin:{contents:source+`
 window.blinkWeight=()=>vrm.expressionManager.getValue("blinkLeft");

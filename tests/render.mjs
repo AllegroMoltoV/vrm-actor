@@ -4,6 +4,16 @@ import fs from 'node:fs/promises';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 try{
  const page=await browser.newPage({viewport:{width:1080,height:1080}});
+ await page.addInitScript(()=>{
+   window.Worker=class extends Worker{
+     constructor(...args){
+       super(...args);
+       this.addEventListener('message',({data})=>{
+         if(data.result===null)window.noFaceReceived=true;
+       });
+     }
+   };
+ });
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',m=>{if(m.type()==='error')console.error(m.text())});
  await page.route('**/*',async route=>{
@@ -47,4 +57,8 @@ try{
   if(process.argv[3])await fs.writeFile(process.argv[3]+name+'.png',png);
  }
  await page.waitForFunction(()=>document.querySelector('canvas').dataset.tracker==='ready');
+ assert.equal(await page.evaluate(()=>document.querySelector('canvas').dataset.backend),'worker');
+ await page.evaluate(()=>window.noFaceReceived=false);
+ await send('Neutral');
+ await page.waitForFunction(()=>window.noFaceReceived);
 }finally{await browser.close()}

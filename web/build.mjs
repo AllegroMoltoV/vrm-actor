@@ -17,4 +17,5 @@ for(const ext of ['js','wasm']){
   await copyFile('node_modules/@mediapipe/tasks-vision/wasm/'+name,dest+name);
 }
 await copyFile('web/index.html',dest+'index.html');
-await build({entryPoints:['web/main.js'],bundle:true,minify:true,outfile:dest+'app.js'});
+const worker=await build({entryPoints:['web/worker.js'],bundle:true,minify:true,write:false});
+await build({entryPoints:['web/main.js'],define:{FACE_WORKER:JSON.stringify(worker.outputFiles[0].text)},bundle:true,minify:true,outfile:dest+'app.js'});
